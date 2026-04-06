@@ -6,6 +6,7 @@ import { Eye, EyeOff, LogIn, Mail, Lock, AlertCircle } from "lucide-react";
 import SignupForm from "./SignupForm";
 
 const LoginModal = ({ setShowLoginForm }) => {
+  {console.log("LoginModal rendered")}
   // States
   const [mode, setMode] = useState("login"); // login, signup, forgotPassword, resetPassword, otp
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
