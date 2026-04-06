@@ -7,7 +7,7 @@ import SignupForm from "./SignupForm";
 
 const LoginModal = ({ setShowLoginForm }) => {
   // States
-  const [mode, setMode] = useState("login"); // login, signup, forgotPassword, resetPassword
+  const [mode, setMode] = useState("login"); // login, signup, forgotPassword, resetPassword, otp
   const [isPasswordVisible, setIsPasswordVisible] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -21,6 +21,8 @@ const LoginModal = ({ setShowLoginForm }) => {
     newPassword: "",
     confirmPassword: "",
   });
+  const [otpForm, setOtpForm] = useState({ email: "", otp: "" });
+  const [authToken, setAuthToken] = useState(null);
 
   const loginModalRef = useRef(null);
 
@@ -58,7 +60,9 @@ const LoginModal = ({ setShowLoginForm }) => {
     setLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://munnar-backend.onrender.com';
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
       const response = await fetch(`${apiUrl}/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -76,11 +80,84 @@ const LoginModal = ({ setShowLoginForm }) => {
         return;
       }
 
-      // Store JWT token
-      localStorage.setItem("authToken", data.token);
-      sessionStorage.setItem("user", JSON.stringify(data.user));
+      // Store token temporarily
+      setAuthToken(data.token);
+      setOtpForm({ email: loginForm.email, otp: "" });
+      
+      // Send OTP to email
+      setSuccess("Login successful! Sending OTP...");
+      await handleSendOtp(loginForm.email, data.token);
+    } catch (err) {
+      setError(err.message || "An error occurred");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      setSuccess("Login successful! Redirecting...");
+  // Send OTP Handler
+  const handleSendOtp = async (email, token) => {
+    setError("");
+    setLoading(true);
+
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
+      const response = await fetch(`${apiUrl}/auth/email/send-otp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Failed to send OTP");
+        setLoading(false);
+        return;
+      }
+
+      setSuccess("OTP sent to your email!");
+      setMode("otp");
+    } catch (err) {
+      setError(err.message || "Failed to send OTP");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Verify OTP Handler
+  const handleVerifyOtp = async (e) => {
+    e.preventDefault();
+    setError("");
+    setLoading(true);
+
+    try {
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
+      const response = await fetch(`${apiUrl}/auth/email/verify`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: otpForm.email,
+          otp: otpForm.otp,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Invalid OTP");
+        setLoading(false);
+        return;
+      }
+
+      // Store JWT token and user info
+      localStorage.setItem("authToken", authToken || data.token);
+      sessionStorage.setItem("user", JSON.stringify(data.user || {}));
+
+      setSuccess("OTP verified successfully! Redirecting...");
       setTimeout(() => {
         setShowLoginForm(false);
         window.location.reload();
@@ -106,7 +183,9 @@ const LoginModal = ({ setShowLoginForm }) => {
       // Example implementation:
       const idToken = "FIREBASE_ID_TOKEN"; // Replace with actual Firebase token
 
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://munnar-backend.onrender.com';
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
       const response = await fetch(`${apiUrl}/auth/google`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -143,7 +222,9 @@ const LoginModal = ({ setShowLoginForm }) => {
     setLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://munnar-backend.onrender.com';
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
       const response = await fetch(`${apiUrl}/auth/forgot-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -183,7 +264,9 @@ const LoginModal = ({ setShowLoginForm }) => {
     setLoading(true);
 
     try {
-      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'https://munnar-backend.onrender.com';
+      const apiUrl =
+        process.env.NEXT_PUBLIC_API_URL ||
+        "https://munnar-backend.onrender.com";
       const response = await fetch(`${apiUrl}/auth/reset-password`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -371,9 +454,7 @@ const LoginModal = ({ setShowLoginForm }) => {
           )}
 
           {/* SIGNUP MODE */}
-          {mode === "signup" && (
-            <SignupForm setMode={setMode} />
-          )}
+          {mode === "signup" && <SignupForm setMode={setMode} />}
 
           {/* FORGOT PASSWORD MODE */}
           {mode === "forgotPassword" && (
@@ -406,9 +487,7 @@ const LoginModal = ({ setShowLoginForm }) => {
                     type="email"
                     placeholder="Email address"
                     value={forgotForm.email}
-                    onChange={(e) =>
-                      setForgotForm({ email: e.target.value })
-                    }
+                    onChange={(e) => setForgotForm({ email: e.target.value })}
                     className="border w-[100%] pl-10 focus:ring-1 ring-green-900 text-lg outline-none border-gray-400 rounded px-4 py-3"
                     required
                   />
@@ -511,6 +590,82 @@ const LoginModal = ({ setShowLoginForm }) => {
                 <button
                   type="button"
                   onClick={() => setMode("login")}
+                  className="text-green-700 hover:text-green-900 text-center w-full text-sm font-medium mt-4"
+                >
+                  Back to Login
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* OTP VERIFICATION MODE */}
+          {mode === "otp" && (
+            <div>
+              <div className="md:hidden">
+                <div className="w-fit m-auto p-4 rounded-xl">
+                  <Mail className="w-8 h-8 text-gray-800" />
+                </div>
+              </div>
+
+              <h1 className="text-[#333333] font-semibold text-xl md:text-xl">
+                Verify Your Email
+              </h1>
+              <p className="text-gray-600 mt-2 text-sm">
+                We've sent an OTP to <strong>{otpForm.email}</strong>
+              </p>
+
+              {/* Error Message */}
+              {error && (
+                <div className="mt-4 p-3 bg-red-100 border border-red-400 rounded flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5 text-red-600" />
+                  <span className="text-red-700 text-sm">{error}</span>
+                </div>
+              )}
+
+              {/* Success Message */}
+              {success && (
+                <div className="mt-4 p-3 bg-green-100 border border-green-400 rounded flex items-center gap-2">
+                  <LogIn className="w-5 h-5 text-green-600" />
+                  <span className="text-green-700 text-sm">{success}</span>
+                </div>
+              )}
+
+              {/* OTP Form */}
+              <form onSubmit={handleVerifyOtp} className="mt-6 space-y-3">
+                <div className="relative">
+                  <Mail className="absolute left-4 top-[50%] translate-y-[-50%] w-5 h-5 text-gray-400" />
+                  <input
+                    type="text"
+                    placeholder="Enter OTP"
+                    value={otpForm.otp}
+                    onChange={(e) =>
+                      setOtpForm({
+                        ...otpForm,
+                        otp: e.target.value,
+                      })
+                    }
+                    className="border w-[100%] pl-10 focus:ring-1 ring-green-900 text-lg outline-none border-gray-400 rounded px-4 py-2"
+                    required
+                    maxLength="6"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="bg-[linear-gradient(90deg,#216432_0%,#114422_89.42%)] hover:bg-[linear-gradient(90deg,#AF4300_0%,#AF4300_100%)] disabled:opacity-50 text-white w-full py-3 cursor-pointer rounded text-lg font-medium transition"
+                >
+                  {loading ? "Verifying..." : "Verify OTP"}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMode("login");
+                    setLoginForm({ email: "", password: "" });
+                    setOtpForm({ email: "", otp: "" });
+                    setAuthToken(null);
+                  }}
                   className="text-green-700 hover:text-green-900 text-center w-full text-sm font-medium mt-4"
                 >
                   Back to Login

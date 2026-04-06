@@ -159,7 +159,7 @@ export default function Navbar() {
                 alt="profile"
                 width={100}
                 height={22}
-                className="h-[26px] w-[30px] cursor-pointer"
+                className="h-[26px] w-[30px] cursor-pointer first-profile-name"
               />
             </div>
           </div>
